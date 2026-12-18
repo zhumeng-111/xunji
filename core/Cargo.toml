@@ -1,0 +1,32 @@
+[package]
+name = "xunji-core"
+version = "0.1.0"
+edition = "2024"
+description = "Local file indexing and search core for Xunji"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+calamine = { version = "0.40.0", features = ["chrono"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+encoding_rs = "0.8"
+fastembed = { version = "7.8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "fancy-regex"] }
+hayro = "0.10"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+ndarray = "0.17"
+notify = "9.0.0"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "api-24"] }
+pdf-extract = "0.12"
+rapidocr-core = { version = "0.3.1", default-features = false }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
+walkdir = "3"
+zip = "9"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
