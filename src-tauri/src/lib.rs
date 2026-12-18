@@ -64,6 +64,7 @@ pub fn run() {
             commands::search,
             commands::open_file,
             commands::reveal_file,
+            commands::open_url,
         ])
         .run(context)
         .expect("error while running Xunji");

@@ -251,6 +251,17 @@ pub fn reveal_file(path: String) -> Result<(), String> {
     reveal_path(&path)
 }
 
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    let allowed = url == "https://github.com/zhumeng-111"
+        || url.starts_with("https://github.com/zhumeng-111/")
+        || url == "https://polyformproject.org/licenses/noncommercial/1.0.0";
+    if !allowed {
+        return Err("不允许打开该链接".to_string());
+    }
+    open_external_url(&url)
+}
+
 #[cfg(target_os = "windows")]
 fn open_path(path: &str) -> Result<(), String> {
     Command::new("explorer")
@@ -285,6 +296,33 @@ fn reveal_path(path: &str) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("无法定位文件：{error}"))
+}
+
+#[cfg(target_os = "windows")]
+fn open_external_url(url: &str) -> Result<(), String> {
+    Command::new("explorer")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("无法打开链接：{error}"))
+}
+
+#[cfg(target_os = "macos")]
+fn open_external_url(url: &str) -> Result<(), String> {
+    Command::new("open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("无法打开链接：{error}"))
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_external_url(url: &str) -> Result<(), String> {
+    Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("无法打开链接：{error}"))
 }
 
 #[cfg(target_os = "macos")]

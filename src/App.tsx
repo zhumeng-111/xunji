@@ -18,6 +18,10 @@ import type {
 } from "./types";
 
 const EXAMPLE_QUERIES = ["今年的文件", "上个月客户的报价单", "采购合同", "报销", "会议纪要"];
+const REPO_URL = "https://github.com/zhumeng-111/xunji";
+const ISSUES_URL = "https://github.com/zhumeng-111/xunji/issues";
+const AUTHOR_URL = "https://github.com/zhumeng-111";
+const LICENSE_URL = "https://github.com/zhumeng-111/xunji/blob/main/LICENSE";
 
 type IconName =
   | "search"
@@ -30,7 +34,8 @@ type IconName =
   | "refresh"
   | "spark"
   | "settings"
-  | "cloud";
+  | "cloud"
+  | "info";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const common = {
@@ -117,6 +122,13 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       return (
         <svg {...common} aria-hidden="true">
           <path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 8.5 4.5 4.5 0 0 0 7 18z" />
+        </svg>
+      );
+    case "info":
+      return (
+        <svg {...common} aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 8h.01" />
         </svg>
       );
   }
@@ -208,6 +220,8 @@ export default function App() {
   const [cloudKey, setCloudKey] = useState("");
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutError, setAboutError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const queryRef = useRef("");
   queryRef.current = query;
@@ -417,6 +431,20 @@ export default function App() {
     }
   }
 
+  async function handleOpenUrl(url: string) {
+    try {
+      setAboutError(null);
+      await api.openUrl(url);
+    } catch (err) {
+      setAboutError(errorText(err));
+    }
+  }
+
+  function openAbout() {
+    setAboutError(null);
+    setAboutOpen(true);
+  }
+
   function openSettings() {
     const current = snapshot?.imageRecognition;
     if (!current) {
@@ -495,6 +523,11 @@ export default function App() {
           <span className="settings-entry-value">
             {imageModeLabel(imageSettings?.mode)}
           </span>
+        </button>
+
+        <button className="settings-entry" onClick={openAbout}>
+          <Icon name="info" size={15} />
+          <span>关于</span>
         </button>
 
         <div className="sidebar-section">
@@ -993,6 +1026,130 @@ export default function App() {
                 {savingSettings ? "保存中…" : "保存并重新识别"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {aboutOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setAboutOpen(false)}
+        >
+          <div
+            className="settings-modal about-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="about-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="settings-head">
+              <div>
+                <div className="eyebrow">ABOUT · V0.1.0</div>
+                <h2 id="about-title">关于寻迹</h2>
+              </div>
+              <button
+                className="modal-close"
+                type="button"
+                aria-label="关闭关于"
+                onClick={() => setAboutOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <p className="settings-lead">本地文件搜索 · Windows</p>
+
+            <section className="about-card">
+              <h3 className="about-card-title">
+                <span className="about-accent" />
+                项目初衷
+              </h3>
+              <p>
+                找文件本来不该是一件费劲的事。寻迹希望把电脑里的文档、图片和文字收拢到一个快速的本地入口里，让你记得什么，就能搜到什么。
+              </p>
+              <p>
+                本项目免费使用，仅供个人、学习、公益等非商业用途，禁止任何形式的商业用途。请合理使用，不要用于侵犯他人隐私或违反法律法规的行为。
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h3 className="about-card-title">
+                <span className="about-accent" />
+                作者
+              </h3>
+              <button
+                className="about-author"
+                type="button"
+                onClick={() => void handleOpenUrl(AUTHOR_URL)}
+              >
+                zhumeng-111
+              </button>
+              <p>
+                寻迹由 zhumeng-111 开发和维护。遇到问题或有功能建议，欢迎在 GitHub 上反馈。
+              </p>
+            </section>
+
+            <section className="about-card about-donate">
+              <div>
+                <h3 className="about-card-title">
+                  <span className="about-accent" />
+                  请作者喝杯咖啡
+                </h3>
+                <p>
+                  寻迹免费、没有广告，也没有商业化打算。如果它帮你省下了找文件的时间，欢迎扫码请作者喝杯咖啡。
+                </p>
+              </div>
+              <div className="about-qr-card">
+                <div className="about-qr-label">扫码支持</div>
+                <img className="about-qr" src="/donate-qr.png" alt="作者收款码" />
+              </div>
+            </section>
+
+            <section className="about-card">
+              <h3 className="about-card-title">
+                <span className="about-accent" />
+                仓库地址
+              </h3>
+              <p>如果寻迹对你有帮助，欢迎在 GitHub 点个 Star，或者提交问题和建议。</p>
+              <button
+                className="about-repo-url"
+                type="button"
+                onClick={() => void handleOpenUrl(REPO_URL)}
+              >
+                {REPO_URL.replace("https://", "")}
+              </button>
+              <div className="about-actions">
+                <button
+                  className="about-action primary"
+                  type="button"
+                  onClick={() => void handleOpenUrl(REPO_URL)}
+                >
+                  去 GitHub 点个 Star
+                </button>
+                <button
+                  className="about-action"
+                  type="button"
+                  onClick={() => void handleOpenUrl(ISSUES_URL)}
+                >
+                  反馈问题
+                </button>
+              </div>
+            </section>
+
+            {aboutError && (
+              <div className="settings-error" role="alert">
+                {aboutError}
+              </div>
+            )}
+            <p className="about-license">
+              许可证：PolyForm Noncommercial License 1.0.0，非商业用途可自由使用、修改和分发。
+              <button
+                className="about-license-link"
+                type="button"
+                onClick={() => void handleOpenUrl(LICENSE_URL)}
+              >
+                查看许可证
+              </button>
+            </p>
           </div>
         </div>
       )}

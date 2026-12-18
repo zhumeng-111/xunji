@@ -17,6 +17,7 @@ export const api = {
     invoke<SearchResult[]>("search", { query, limit }),
   openFile: (path: string) => invoke<void>("open_file", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
 };
 
 export async function pickFolders(): Promise<string[]> {
