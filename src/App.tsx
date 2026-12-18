@@ -1196,7 +1196,7 @@ export default function App() {
                   />
                 </label>
                 <div className="settings-hint">
-                  填写 OpenAI 兼容接口的 Base URL，程序会调用它的 /embeddings。
+                  填写 OpenAI 兼容接口的 Base URL；请使用 API Key 所属控制台显示的地址（业务空间专属 Key 需使用专属域名）。DeepSeek 官方 API 暂不支持 Embedding。
                 </div>
                 <label className="settings-field">
                   Embedding 模型

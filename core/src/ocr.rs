@@ -10,7 +10,7 @@ use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageReader, RgbImage, RgbaImage};
 use rapidocr_core::RapidOcr;
-use rapidocr_core::config::PipelineConfig;
+use rapidocr_core::config::{PipelineConfig, RecInputLimits};
 use rapidocr_core::model::{ModelCache, model_set_by_name};
 use rapidocr_core::runtime::OcrRuntime;
 
@@ -125,9 +125,17 @@ fn load_engine() -> Result<RapidOcr> {
     let model_set = model_set_by_name(MODEL_SET_NAME)
         .ok_or_else(|| anyhow!("未找到 OCR 模型配置：{MODEL_SET_NAME}"))?;
     let cache = ModelCache::new(model_dir);
-    let config = cache
+    let mut config = cache
         .config_for(model_set)
         .with_pipeline(PipelineConfig::full());
+    // Wide screenshots can produce a long, thin text line; the recognition
+    // batch is padded to the recognition height, so its width can exceed the
+    // library's default cap even when the source image is modest in size.
+    // The original image is already capped by MAX_OCR_DIMENSION, so allow the
+    // recognition stage to process the crop instead of failing the file.
+    if let Some(rec) = config.rec.take() {
+        config.rec = Some(rec.with_input_limits(RecInputLimits::unrestricted()));
+    }
     let runtime = OcrRuntime::new()
         .map_err(|error| anyhow!("初始化本地 OCR 运行时失败：{error}"))?;
     RapidOcr::new_with_runtime(config, &runtime)

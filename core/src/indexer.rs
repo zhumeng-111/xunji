@@ -363,10 +363,7 @@ fn process_candidate(conn: &mut Connection, candidate: &Candidate) -> Result<Fil
                     Ok(vectors) if vectors.len() == chunks.len() => Some(vectors),
                     Ok(_) => {
                         if text_settings.mode == TextEmbeddingMode::Cloud {
-                            return Err(anyhow!(
-                                "云端文本语义返回的向量数量与片段数量不一致：{}",
-                                candidate.path
-                            ));
+                            return Err(anyhow!("云端文本语义返回的向量数量与片段数量不一致"));
                         }
                         eprintln!(
                             "语义向量数量与片段数量不一致，跳过该文件的语义索引：{}",
@@ -377,7 +374,7 @@ fn process_candidate(conn: &mut Connection, candidate: &Candidate) -> Result<Fil
                     Err(error) => {
                         if text_settings.mode == TextEmbeddingMode::Cloud {
                             return Err(error)
-                                .with_context(|| format!("云端文本语义向量化失败：{}", candidate.path));
+                                .with_context(|| "云端文本语义向量化失败（文件中的文本片段）");
                         }
                         eprintln!("语义向量化失败（{}）：{error:#}", candidate.path);
                         None
