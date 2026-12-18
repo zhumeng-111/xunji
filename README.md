@@ -1,150 +1,93 @@
-# 寻迹（Xunji）
+# 寻迹（Xunji）使用手册
 
-用一句话找到电脑里的文件。寻迹是一个 **Windows 本地文件搜索工具**：选择文件夹，在本机建立索引，然后按关键词或自然语言描述搜索。默认情况下数据只保存在本机，不需要账号，也不会上传文件内容。
+用一句话找到电脑里的文件。寻迹是一个 Windows 本地文件搜索工具：选择要搜索的文件夹，在本机建立索引，然后输入文件名、关键词或一句描述来找文件。
 
-> 当前版本是一个可运行的纵向切片：目录扫描、文本与 OCR 提取、中文全文检索、本地语义搜索、图片内容识别、实时文件监听与索引增量更新、文件操作已经打通。
+![寻迹界面预览](docs/screenshot.png)
 
-![寻迹界面预览（演示数据）](docs/screenshot.png)
+## 下载与运行
 
-## 现在能做什么
+- 系统要求：Windows 10/11（64 位）。Windows 11 通常自带 WebView2；Windows 10 如果提示缺少 WebView2，请先安装 Microsoft Edge WebView2 Runtime。
+- 到 [Releases](https://github.com/zhumeng-111/xunji/releases) 下载最新版本的 Windows 便携版 exe。
+- 下载后直接双击运行，不需要安装。
+- 当前版本没有代码签名，Windows SmartScreen 可能提示“未知发布者”。确认文件来源可信后，点击“更多信息 → 仍要运行”。
+- 寻迹不会修改原始文件。
 
-- 选择多个文件夹作为索引范围，随时添加或移除（移除索引不会删除原始文件）。
-- 解析并索引：
-  - PDF（文本层按页提取；没有文本层的扫描页会渲染后 OCR，结果保留页码）
-  - DOCX、Excel（XLSX/XLS/XLSM/XLSB/ODS，按文件内容识别，兼容把旧版 XLS 命名为 XLSX 的文件）、PPTX
-  - TXT、Markdown、CSV、JSON、LOG、HTML
-  - 图片（JPG/JPEG、PNG、BMP、WebP、GIF、TIFF）的本地文字识别
-- 图片内容识别（在「图片识别」设置中切换）：
-  - 本地模式（默认）：内置 Chinese-CLIP ViT-B/16 量化模型，把图片画面编码为向量，用“猫”“雪山湖边”“聊天截图”等中文画面描述搜图；不生成文字描述，完全离线。“蓝色背景”这类背景色查询还会结合图片边缘主色，避免纯语义模型对背景颜色不敏感。
-  - 云端模式：调用 OpenAI 兼容的视觉接口生成中文图片描述，写入全文和向量索引；需要填写 API 地址、模型名称和 API Key，图片会发送到该服务。
-- 图片语义结果是补充项：文字/OCR 已有结果时，只有查询明确在找图片（如“图片”“照片”“截图”）或指定背景色时才追加图片结果；没有文字结果时才用图片语义兜底，避免相似截图淹没普通文字搜索。
-- 文本编码自动处理：UTF-8、UTF-8 BOM、UTF-16LE/BE；非 UTF-8 文本按 GB18030 回退，适配中文旧文件。
-- 关键词与语义混合搜索：
-  - 索引里同时包含文件名和正文；
-  - 长词使用 SQLite FTS5 trigram 全文索引；
-  - 一两个字的短词（如“合同”）自动回退到 LIKE 检索；
-  - 内置 `bge-small-zh-v1.5` 量化语义模型，离线生成向量，关键词结果与语义结果融合排序，支持“上个月客户发的报价单”这类整句描述。
-  - 同时比较片段和整份文档的平均语义：概念分散在多个章节、正文没有出现查询词的文件也可能命中；例如正文没写“简历”但包含教育经历、项目经历的简历文档。
-- 时间与类型线索：支持“今年的文件”“上个月客户的报价单”“今年的图片”“2026年8月的日志”等说法，按文件修改时间和类型筛选。
-- 增量索引：未变化的文件跳过；变动的文件重新解析；已删除的文件从索引中清理。
-- 实时文件监听：基于 `notify` 递归监听已添加的文件夹，新增、修改、删除、重命名文件后自动更新索引；新建或移入的目录会做一次定向扫描；界面显示自动同步状态。
-- OCR 使用本地 RapidOCR（PP-OCRv6 small 模型，ONNX），离线运行，模型随程序内置，不再依赖系统 OCR 语言包。升级 OCR 或语义能力后旧索引会在首次扫描时自动重建。
-- 索引安全：默认跳过 `.git`、`node_modules`、`target`、`AppData` 等目录，超过 100MB 的文件不处理，空文件跳过。
-- 双击结果打开文件，或“定位”到资源管理器中的所在位置。
-- 默认离线运行：不包含遥测；只有主动启用云端图片识别后，图片才会发送到用户配置的云端服务。
+## 快速开始
 
+1. 点击左侧“添加文件夹”，选择要搜索的文件夹；可以添加多个。
+2. 点击“开始索引”或“重新扫描”，等待索引完成。索引期间可以继续使用界面。
+3. 在搜索框输入文件名、正文关键词，或者一句自然语言描述，按回车或点击“搜索”。
+4. 双击结果可以打开文件；点击“定位”可以在资源管理器中找到文件所在位置。
+5. 在左侧移除文件夹只会移除索引，不会删除原始文件。
 
-## 技术栈与目录
+## 搜索方法
 
-- 桌面壳：Tauri 2 + Rust
-- 前端：React 19 + TypeScript + Vite
-- 本地存储：SQLite（rusqlite，bundled），FTS5 trigram 全文索引
-- Excel：calamine（按文件内容识别 XLSX/XLS/XLSM/XLSB/ODS）
-- OCR：RapidOCR（PP-OCRv6 small）；扫描版 PDF 页面由 hayro 在本地渲染
-- 语义搜索：fastembed + `bge-small-zh-v1.5`（量化 ONNX 模型，内置在程序中）
-- 文件监听：notify（Windows 下使用 ReadDirectoryChangesW）
-- 图片内容识别：Chinese-CLIP（量化 ONNX）+ 云端 OpenAI 兼容视觉接口（reqwest）
-- 核心库：`core/`，不依赖 Tauri，可以单独测试和在 CLI 中运行
+- **关键词搜索**：输入文件名或正文中的词。正文包括从 PDF、Word、Excel、PPT、文本文件，以及图片和扫描件中识别出来的文字。
+- **描述式搜索**：可以直接输入“上个月客户发的报价单”“今年修改的合同”“发票”等说法，寻迹会结合关键词和整句含义查找。
+- **按时间筛选**：支持“今年”“去年”“上个月”“最近”以及具体年月日等说法，例如“今年的文件”“2026年8月的日志”。
+- **按文件类型筛选**：单独输入 `图片`、`照片`、`截图`、`PDF`、`Word`、`Excel`、`表格`、`PPT`、`日志`、`文本` 或 `文档`，会直接按文件类型列出匹配文件，不进行语义排序。
+- **组合筛选**：时间和类型可以一起使用，例如“今年的图片”“上个月的日志”。
+- **概念搜索**：即使文件正文里没有出现查询词，只要整份文档在讲相关主题，也可能被找到。例如搜索“简历”可以找到正文没有“简历”二字、但包含教育经历和项目经历的简历。
+- **图片内容搜索**：使用本地图片识别时，可以用“猫”“雪山湖边”“聊天截图”“蓝色背景”等中文画面描述找图片。
 
-```text
-.
-├─ core/                     # 索引与搜索核心（Rust 库）
-│  ├─ src/db.rs              # SQLite schema、目录记录、统计
-│  ├─ src/extract.rs         # PDF/Office/文本提取
-│  ├─ src/chunker.rs         # 文本切块
-│  ├─ src/indexer.rs         # 扫描、增量更新、清理失效文件
-│  ├─ src/search.rs          # FTS5 + LIKE 回退、片段与高亮定位
-│  ├─ examples/cli.rs        # 不启动界面也能验证链路
-│  └─ tests/pipeline.rs      # 索引/搜索/更新/删除测试
-├─ src-tauri/                # Tauri 应用与命令
-│  └─ src/commands.rs        # get_snapshot / add_root / start_index / search / open_file ...
-├─ src/                      # React 界面
-├─ scripts/dev.ps1           # 本机开发、构建、核心测试入口
-└─ Cargo.toml                # Cargo workspace
-```
+图片画面搜索只在以下情况补充结果：没有文字或 OCR 结果时，或者查询明确在找图片（如“图片”“照片”“截图”）以及指定背景色时。普通文字搜索不会被大量相似截图淹没。
 
-### 数据放在哪
+## 图片识别设置
 
-- Windows 正式版：Tauri 的 `app_data_dir`，通常为 `%APPDATA%\com.xunji.search\xunji.db`
-- 开发/测试：设置环境变量 `XUNJI_DATA_DIR` 可以指定另一个数据目录，避免污染正式数据
+在左侧点击“图片识别”，可以选择三种模式：
 
-当前索引库只包含文件名、路径、文件大小、修改时间、文本片段和统计信息；原始文件不会被修改。
+- **关闭**：只保留文件名搜索和图片 OCR 文字识别，不分析图片画面。
+- **本地识别（默认）**：使用本机模型分析图片画面，可以用中文画面描述搜图。图片不会上传，完全离线，也不会生成文字描述。
+- **云端识别**：调用 OpenAI 兼容的视觉接口，为图片生成中文描述并写入索引。需要填写 API 地址、模型名称和 API Key。图片会发送到你配置的云端服务。
 
-## 本地开发
+保存设置后，图片会被重新识别。云端模式可能需要较长时间，并可能产生 API 调用费用；请确认所填接口支持图片输入。
 
-环境要求：
+## 隐私
 
-- Windows 10/11（需要 WebView2，Windows 11 通常自带）
-- Node.js 20+ 与 npm
-- Rust stable 工具链（MSVC）以及 Visual Studio Build Tools 的 C++ 编译工具
+- 默认情况下，索引、搜索和图片识别都在本机完成，不需要账号，也不会上传文件内容。
+- 只有主动选择“云端识别”后，图片才会发送到你填写的云端服务；其他文件和搜索仍然在本机完成。
+- API Key 保存在本机数据库中，设置界面不会显示已保存的完整 Key。
+- 可以随时关闭图片识别或移除索引文件夹。
 
-Chinese-CLIP 模型约 169MB，超过 GitHub 单文件限制，不随仓库提交。首次克隆后请先下载模型：
+## 支持的格式
 
-```powershell
-node scripts/fetch-clip-model.mjs
-```
+- 文档：PDF、DOCX、PPTX、XLSX、XLS、XLSM、XLSB、ODS
+- 文本：TXT、Markdown、CSV、JSON、LOG、HTML
+- 图片：JPG、JPEG、PNG、BMP、WebP、GIF、TIFF
 
-安装前端依赖并启动：
+说明：
 
-```powershell
-npm install
-npm run tauri dev
-```
+- PDF 按页提取文字；没有文字层的扫描页会进行 OCR。
+- 图片会识别其中的文字；开启图片识别后还会分析画面。
+- 暂不支持旧版 `.doc`、加密的 PDF/Excel，以及文件预览功能。
+- 超过 100MB 的文件和空文件会被跳过；`.git`、`node_modules`、`target`、`AppData` 等目录默认跳过。
 
-如果 Rust 没有加入系统 PATH，或者希望自动加载 Visual Studio 编译环境，可以使用脚本：
+## 自动监听与索引
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\dev.ps1
-```
+- 已添加的文件夹会被自动监听。新增、修改、删除或重命名文件后，索引会自动更新。
+- 界面右上角会显示自动监听状态和最近索引时间。
+- 如果自动更新没有完成，可以随时点击“重新扫描”。
+- 未变化的文件会跳过；升级版本后第一次扫描可能会重新建立一次索引。
 
-脚本会依次尝试：仓库上级目录 `.devtools` 中的本地 Rust 工具链、用户目录的 `%USERPROFILE%\.cargo\bin`，最后使用系统 PATH 里的 `cargo`。
+## 常见问题
 
-`tauri dev` 启动的是开发模式，窗口依赖本地 Vite 服务；关闭终端后不能作为独立程序运行。需要直接双击运行或分发时，请使用下方的打包命令。
+**为什么搜索结果里有截图或图片？**
+图片中的文字会通过 OCR 参与索引。如果截图的文字里包含你的搜索词，它也会被命中。
 
-### 核心库测试
+**为什么搜索“图片”会返回很多文件？**
+“图片”在这里是文件类型筛选条件，会列出所有图片文件，最多显示 500 条。这是按类型筛选，不是按语义相关性排序。
 
-```powershell
-cargo test -p xunji-core
-# 或
-powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 -TestCore
-```
+**为什么搜索“简历”会返回招聘网站的截图？**
+这类截图里可能确实包含“在线简历”“附件简历”等文字，因此会被关键词搜索命中。如果只想找某一种文件，可以加上类型词，例如“简历 PDF”。
 
-### 不启动界面验证核心链路
+**本地语义搜索为什么有时不准？**
+语义搜索依赖本机模型对句子含义的理解。如果结果不理想，可以使用更具体的关键词，或者加上时间、文件类型条件缩小范围。
 
-```powershell
-cargo run -p xunji-core --example cli -- index D:\your\documents
-cargo run -p xunji-core --example cli -- search 报价单
-cargo run -p xunji-core --example cli -- stats
-```
+**切换图片识别模式后为什么变慢了？**
+切换模式会清理旧的图片索引并重新识别图片，第一次可能需要较长时间。
 
-默认数据库是当前目录下的 `xunji-dev.db`，可以用 `--db` 指定：
+**可以只删除索引而不删除文件吗？**
+可以。在左侧移除文件夹或重新扫描都只会影响索引，不会修改或删除原始文件。
 
-```powershell
-cargo run -p xunji-core --example cli -- --db .\dev.db index .\sample-docs
-```
-
-### 打包 Windows 安装包
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 -Build
-```
-
-或（Rust 已在 PATH 时）：
-
-```powershell
-npm run tauri build
-```
-
-产物在 `target/release/bundle/` 下。当前没有代码签名证书，首次运行会遇到 Windows SmartScreen 的“未知发布者”提示，这是预期行为。
-
-### 国内网络提示
-
-如果 `cargo` 拉取 crates.io 很慢，可以按需在 `%USERPROFILE%\.cargo\config.toml` 配置镜像（不是项目必需配置）：
-
-```toml
-[source.crates-io]
-replace-with = "rsproxy-sparse"
-
-[source.rsproxy-sparse]
-registry = "sparse+https://rsproxy.cn/index/"
-```
+**数据保存在哪里？**
+索引数据库保存在当前 Windows 用户的应用程序数据目录中，通常是 `%APPDATA%\com.xunji.search\xunji.db`。原始文件不会被修改。
