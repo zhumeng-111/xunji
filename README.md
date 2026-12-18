@@ -91,3 +91,14 @@
 
 **数据保存在哪里？**
 索引数据库保存在当前 Windows 用户的应用程序数据目录中，通常是 `%APPDATA%\com.xunji.search\xunji.db`。原始文件不会被修改。
+
+## 许可证
+
+本项目采用 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)。
+
+- 个人、学习、公益等非商业用途可以免费使用、修改和分发。
+- 禁止商业用途；商业使用需要另行取得授权。
+- 本项目提供源码，完整条款见 [LICENSE](LICENSE)。
+- 分发本软件或修改版本时，请保留 `LICENSE` 文件以及其中以 `Required Notice:` 开头的版权声明。
+
+Required Notice: Copyright (c) 2026 zhumeng-111
