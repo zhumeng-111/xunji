@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use rusqlite::{Connection, OptionalExtension, params};
 use walkdir::{DirEntry, WalkDir};
 
@@ -17,7 +17,8 @@ use crate::image_color;
 use crate::image_embed;
 use crate::models::{Chunk, ExtractedPage, IndexProgress, IndexSummary};
 use crate::settings::{
-    ImageRecognitionMode, ImageRecognitionSettings, is_image_extension,
+    ImageRecognitionMode, ImageRecognitionSettings, TextEmbeddingMode, TextEmbeddingSettings,
+    is_image_extension,
 };
 
 const SKIP_DIRS: &[&str] = &[
@@ -272,6 +273,7 @@ fn process_candidate(conn: &mut Connection, candidate: &Candidate) -> Result<Fil
     let path = Path::new(&candidate.path);
     let is_image = is_image_extension(&candidate.ext);
     let settings = ImageRecognitionSettings::load(conn)?;
+    let text_settings = TextEmbeddingSettings::load(conn)?;
     let mut image_vector: Option<Vec<f32>> = None;
     let mut image_color_profile: Option<Vec<f32>> = None;
     let mut caption: Option<String> = None;
@@ -357,9 +359,15 @@ fn process_candidate(conn: &mut Connection, candidate: &Candidate) -> Result<Fil
                     first.text = format!("{}\n{}", candidate.name, first.text);
                 }
                 let texts: Vec<String> = chunks.iter().map(|chunk| chunk.text.clone()).collect();
-                let vectors = match embed::embed_documents(&texts) {
+                let vectors = match embed::embed_documents_with(&text_settings, &texts) {
                     Ok(vectors) if vectors.len() == chunks.len() => Some(vectors),
                     Ok(_) => {
+                        if text_settings.mode == TextEmbeddingMode::Cloud {
+                            return Err(anyhow!(
+                                "云端文本语义返回的向量数量与片段数量不一致：{}",
+                                candidate.path
+                            ));
+                        }
                         eprintln!(
                             "语义向量数量与片段数量不一致，跳过该文件的语义索引：{}",
                             candidate.path
@@ -367,6 +375,10 @@ fn process_candidate(conn: &mut Connection, candidate: &Candidate) -> Result<Fil
                         None
                     }
                     Err(error) => {
+                        if text_settings.mode == TextEmbeddingMode::Cloud {
+                            return Err(error)
+                                .with_context(|| format!("云端文本语义向量化失败：{}", candidate.path));
+                        }
                         eprintln!("语义向量化失败（{}）：{error:#}", candidate.path);
                         None
                     }

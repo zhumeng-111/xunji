@@ -4,6 +4,7 @@ import type {
   ImageRecognitionInput,
   SearchResult,
   Snapshot,
+  TextEmbeddingInput,
 } from "./types";
 
 export const api = {
@@ -13,6 +14,8 @@ export const api = {
   startIndex: () => invoke<void>("start_index"),
   updateImageSettings: (settings: ImageRecognitionInput) =>
     invoke<Snapshot>("update_image_settings", { settings }),
+  updateTextEmbeddingSettings: (settings: TextEmbeddingInput) =>
+    invoke<Snapshot>("update_text_embedding_settings", { settings }),
   search: (query: string, limit = 30) =>
     invoke<SearchResult[]>("search", { query, limit }),
   openFile: (path: string) => invoke<void>("open_file", { path }),

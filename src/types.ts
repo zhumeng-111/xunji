@@ -18,6 +18,7 @@ export interface Snapshot extends DbStats {
   supportedExtensions: string[];
   watch: WatchStatus;
   imageRecognition: ImageRecognitionSettings;
+  textEmbedding: TextEmbeddingSettings;
 }
 
 export type ImageRecognitionMode = "off" | "local" | "cloud";
@@ -31,6 +32,22 @@ export interface ImageRecognitionSettings {
 
 export interface ImageRecognitionInput {
   mode: ImageRecognitionMode;
+  cloudEndpoint: string;
+  cloudModel: string;
+  cloudApiKey?: string | null;
+}
+
+export type TextEmbeddingMode = "local" | "cloud";
+
+export interface TextEmbeddingSettings {
+  mode: TextEmbeddingMode;
+  cloudEndpoint: string;
+  cloudModel: string;
+  cloudApiKeySet: boolean;
+}
+
+export interface TextEmbeddingInput {
+  mode: TextEmbeddingMode;
   cloudEndpoint: string;
   cloudModel: string;
   cloudApiKey?: string | null;

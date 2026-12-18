@@ -14,6 +14,7 @@ import type {
   ImageRecognitionMode,
   SearchResult,
   Snapshot,
+  TextEmbeddingMode,
   WatchStatus,
 } from "./types";
 
@@ -35,7 +36,8 @@ type IconName =
   | "spark"
   | "settings"
   | "cloud"
-  | "info";
+  | "info"
+  | "text";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const common = {
@@ -131,6 +133,12 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
           <path d="M12 11v5M12 8h.01" />
         </svg>
       );
+    case "text":
+      return (
+        <svg {...common} aria-hidden="true">
+          <path d="M5 7h14M5 12h14M5 17h9" />
+        </svg>
+      );
   }
 }
 
@@ -142,6 +150,10 @@ function imageModeLabel(mode: ImageRecognitionMode | undefined): string {
     return "仅 OCR";
   }
   return "本地识别";
+}
+
+function textModeLabel(mode: TextEmbeddingMode | undefined): string {
+  return mode === "cloud" ? "云端" : "本地";
 }
 
 function formatDate(ms: number | null | undefined): string {
@@ -220,6 +232,14 @@ export default function App() {
   const [cloudKey, setCloudKey] = useState("");
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [textSettingsOpen, setTextSettingsOpen] = useState(false);
+  const [textSettingsMode, setTextSettingsMode] =
+    useState<TextEmbeddingMode>("local");
+  const [textCloudEndpoint, setTextCloudEndpoint] = useState("");
+  const [textCloudModel, setTextCloudModel] = useState("");
+  const [textCloudKey, setTextCloudKey] = useState("");
+  const [textSettingsError, setTextSettingsError] = useState<string | null>(null);
+  const [savingTextSettings, setSavingTextSettings] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutError, setAboutError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -347,6 +367,13 @@ export default function App() {
   const watchActivity = watchActivityText(watchStatus);
   const imageSettings = snapshot?.imageRecognition;
   const cloudRecognition = imageSettings?.mode === "cloud";
+  const textSettings = snapshot?.textEmbedding;
+  const cloudText = textSettings?.mode === "cloud";
+  const cloudParts = [
+    cloudRecognition ? "图片" : null,
+    cloudText ? "文档文本片段和搜索词" : null,
+  ].filter((item): item is string => Boolean(item));
+  const anyCloud = cloudParts.length > 0;
   const indexingPercent =
     progress && progress.phase === "indexing" && progress.totalFiles > 0
       ? Math.min(100, Math.round((progress.processedFiles / progress.totalFiles) * 100))
@@ -491,6 +518,50 @@ export default function App() {
     }
   }
 
+  function openTextSettings() {
+    const current = snapshot?.textEmbedding;
+    if (!current) {
+      return;
+    }
+    setTextSettingsMode(current.mode);
+    setTextCloudEndpoint(current.cloudEndpoint);
+    setTextCloudModel(current.cloudModel);
+    setTextCloudKey("");
+    setTextSettingsError(null);
+    setTextSettingsOpen(true);
+  }
+
+  async function handleSaveTextSettings() {
+    if (!snapshot) {
+      return;
+    }
+    setSavingTextSettings(true);
+    setTextSettingsError(null);
+    try {
+      const nextSnapshot = await api.updateTextEmbeddingSettings({
+        mode: textSettingsMode,
+        cloudEndpoint: textCloudEndpoint,
+        cloudModel: textCloudModel,
+        cloudApiKey: textCloudKey.trim() || null,
+      });
+      setSnapshot(nextSnapshot);
+      setTextSettingsOpen(false);
+      setNotice(`文本语义已设为「${textModeLabel(textSettingsMode)}」，正在应用设置。`);
+      if (nextSnapshot.roots.length > 0) {
+        try {
+          await api.startIndex();
+        } catch (indexError) {
+          setNotice("文本语义设置已保存，请点击“重新扫描”完成索引。");
+          setError(errorText(indexError));
+        }
+      }
+    } catch (err) {
+      setTextSettingsError(errorText(err));
+    } finally {
+      setSavingTextSettings(false);
+    }
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -511,6 +582,18 @@ export default function App() {
         >
           <Icon name="plus" size={16} />
           添加文件夹
+        </button>
+
+        <button
+          className="settings-entry"
+          onClick={openTextSettings}
+          disabled={!snapshot || isBusy}
+        >
+          <Icon name="text" size={15} />
+          <span>文本语义</span>
+          <span className="settings-entry-value">
+            {textModeLabel(textSettings?.mode)}
+          </span>
         </button>
 
         <button
@@ -561,14 +644,14 @@ export default function App() {
           )}
         </div>
 
-        <div className={`privacy-card${cloudRecognition ? " cloud" : ""}`}>
+        <div className={`privacy-card${anyCloud ? " cloud" : ""}`}>
           <div className="privacy-title">
-            <Icon name={cloudRecognition ? "cloud" : "lock"} size={14} />
-            {cloudRecognition ? "云端图片识别已开启" : "数据只在本机"}
+            <Icon name={anyCloud ? "cloud" : "lock"} size={14} />
+            {anyCloud ? "云端 AI 已开启" : "数据只在本机"}
           </div>
           <p>
-            {cloudRecognition
-              ? "图片会发送到你配置的云端服务；其他文件、搜索和索引仍保存在本机。"
+            {anyCloud
+              ? `${cloudParts.join("、")}会发送到你配置的云端服务；其余内容仍在本机处理。`
               : "不上传、不需要账号，也不会把文件内容发送到任何服务器。"}
           </p>
         </div>
@@ -1024,6 +1107,156 @@ export default function App() {
                 }
               >
                 {savingSettings ? "保存中…" : "保存并重新识别"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {textSettingsOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!savingTextSettings) {
+              setTextSettingsOpen(false);
+            }
+          }}
+        >
+          <div
+            className="settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="text-settings-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="settings-head">
+              <div>
+                <div className="eyebrow">TEXT · SEMANTIC</div>
+                <h2 id="text-settings-title">文本语义向量</h2>
+              </div>
+              <button
+                className="modal-close"
+                type="button"
+                aria-label="关闭文本语义设置"
+                disabled={savingTextSettings}
+                onClick={() => setTextSettingsOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <p className="settings-lead">
+              选择如何为文档文本生成语义向量。云端模式适合配置较低或没有独立显卡的电脑；切换模式会清空索引并重新扫描所有文件。
+            </p>
+            <div className="settings-choices">
+              <label
+                className={`settings-choice${textSettingsMode === "local" ? " selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="text-embedding-mode"
+                  checked={textSettingsMode === "local"}
+                  onChange={() => setTextSettingsMode("local")}
+                  disabled={savingTextSettings}
+                />
+                <span>
+                  <strong>本地语义（默认）</strong>
+                  <p>
+                    使用本机模型生成文本向量，不联网，但占用 CPU 和内存，速度取决于电脑配置。
+                  </p>
+                </span>
+              </label>
+              <label
+                className={`settings-choice${textSettingsMode === "cloud" ? " selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="text-embedding-mode"
+                  checked={textSettingsMode === "cloud"}
+                  onChange={() => setTextSettingsMode("cloud")}
+                  disabled={savingTextSettings}
+                />
+                <span>
+                  <strong>云端语义</strong>
+                  <p>
+                    调用 OpenAI 兼容的 /embeddings 接口，为文本片段和搜索词生成向量。适合低配电脑；文本片段和搜索词会发送到云端。
+                  </p>
+                </span>
+              </label>
+            </div>
+            {textSettingsMode === "cloud" && (
+              <div className="settings-cloud">
+                <label className="settings-field">
+                  API 地址
+                  <input
+                    value={textCloudEndpoint}
+                    onChange={(event) => setTextCloudEndpoint(event.target.value)}
+                    placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                </label>
+                <div className="settings-hint">
+                  填写 OpenAI 兼容接口的 Base URL，程序会调用它的 /embeddings。
+                </div>
+                <label className="settings-field">
+                  Embedding 模型
+                  <input
+                    value={textCloudModel}
+                    onChange={(event) => setTextCloudModel(event.target.value)}
+                    placeholder="text-embedding-v3"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="settings-field">
+                  API Key
+                  <input
+                    type="password"
+                    value={textCloudKey}
+                    onChange={(event) => setTextCloudKey(event.target.value)}
+                    placeholder={
+                      textSettings?.cloudApiKeySet
+                        ? "已保存，留空保持不变"
+                        : "请输入 API Key"
+                    }
+                    autoComplete="off"
+                  />
+                </label>
+                <div className="settings-warning">
+                  开启后，文档正文片段（包括 OCR 文本和图片描述）和搜索词会发送到你填写的云端服务。API Key 只保存在本机数据库中。
+                </div>
+              </div>
+            )}
+            <p className="settings-note">
+              切换本地/云端模式或更换云端接口/模型会清空当前索引并重新扫描所有文件；如果图片识别也使用云端模式，重新索引时会产生新的云端调用。
+            </p>
+            {textSettingsError && (
+              <div className="settings-error" role="alert">
+                {textSettingsError}
+              </div>
+            )}
+            <div className="settings-actions">
+              <button
+                className="ghost-btn modal-cancel"
+                type="button"
+                onClick={() => setTextSettingsOpen(false)}
+                disabled={savingTextSettings}
+              >
+                取消
+              </button>
+              <button
+                className="settings-save"
+                type="button"
+                onClick={() => void handleSaveTextSettings()}
+                disabled={
+                  savingTextSettings ||
+                  isBusy ||
+                  (textSettingsMode === "cloud" &&
+                    !textSettings?.cloudApiKeySet &&
+                    !textCloudKey.trim())
+                }
+              >
+                {savingTextSettings ? "保存中…" : "保存并重新索引"}
               </button>
             </div>
           </div>

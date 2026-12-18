@@ -6,6 +6,8 @@ use fastembed::{
 };
 use rapidocr_core::runtime::OcrRuntime;
 
+use crate::settings::{TextEmbeddingMode, TextEmbeddingSettings};
+
 const QUERY_PREFIX: &str = "为这个句子生成表示以用于检索相关文章：";
 
 static MODEL_FILE: &[u8] =
@@ -48,6 +50,28 @@ pub fn embed_query(query: &str) -> Result<Vec<f32>> {
     })?;
     normalize(&mut vector);
     Ok(vector)
+}
+
+pub fn embed_documents_with(
+    settings: &TextEmbeddingSettings,
+    texts: &[String],
+) -> Result<Vec<Vec<f32>>> {
+    match settings.mode {
+        TextEmbeddingMode::Local => embed_documents(texts),
+        TextEmbeddingMode::Cloud => crate::cloud::embed_texts(settings, texts),
+    }
+}
+
+pub fn embed_query_with(settings: &TextEmbeddingSettings, query: &str) -> Result<Vec<f32>> {
+    match settings.mode {
+        TextEmbeddingMode::Local => embed_query(query),
+        TextEmbeddingMode::Cloud => {
+            let mut vectors = crate::cloud::embed_texts(settings, &[query.to_string()])?;
+            vectors
+                .pop()
+                .ok_or_else(|| anyhow!("云端没有返回查询向量"))
+        }
+    }
 }
 
 fn with_embedder<T>(action: impl FnOnce(&mut TextEmbedding) -> Result<T>) -> Result<T> {

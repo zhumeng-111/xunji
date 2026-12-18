@@ -61,6 +61,7 @@ pub fn run() {
             commands::remove_root,
             commands::start_index,
             commands::update_image_settings,
+            commands::update_text_embedding_settings,
             commands::search,
             commands::open_file,
             commands::reveal_file,

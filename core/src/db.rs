@@ -312,6 +312,17 @@ pub fn delete_indexed_images(conn: &mut Connection) -> Result<usize> {
     Ok(count)
 }
 
+pub fn clear_index(conn: &mut Connection) -> Result<usize> {
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM files", [], |row| row.get(0))
+        .context("无法统计数据中的文件")?;
+    let tx = conn.transaction().context("无法开启清空索引事务")?;
+    tx.execute("DELETE FROM chunks", [])?;
+    tx.execute("DELETE FROM files", [])?;
+    tx.commit().context("无法提交清空索引事务")?;
+    Ok(count as usize)
+}
+
 pub fn root_exists(conn: &Connection, root: &str) -> Result<bool> {
     let count: i64 = conn.query_row(
         "SELECT COUNT(*) FROM roots WHERE path = ?1",

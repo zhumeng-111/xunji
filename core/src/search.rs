@@ -12,7 +12,9 @@ use crate::embed;
 use crate::image_color;
 use crate::image_embed;
 use crate::models::SearchResult;
-use crate::settings::{ImageRecognitionMode, ImageRecognitionSettings};
+use crate::settings::{
+    ImageRecognitionMode, ImageRecognitionSettings, TextEmbeddingSettings,
+};
 
 const SEMANTIC_MIN_SCORE: f32 = 0.48;
 const FILE_SEMANTIC_MIN_SCORE: f32 = 0.45;
@@ -714,7 +716,8 @@ pub fn search_semantic_files(
         return Ok(Vec::new());
     }
     let terms = split_terms(raw_query);
-    let query_vector = embed::embed_query(query)?;
+    let text_settings = TextEmbeddingSettings::load(conn)?;
+    let query_vector = embed::embed_query_with(&text_settings, query)?;
     let limit = limit.clamp(1, 100);
 
     let mut files: HashMap<i64, FileSemanticAccumulator> = HashMap::new();

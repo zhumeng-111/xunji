@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, State};
 use xunji_core::models::{DbStats, IndexProgress, IndexSummary, SearchResult};
 use xunji_core::settings::{
     ImageRecognitionMode, ImageRecognitionSettings, PublicImageRecognitionSettings,
+    PublicTextEmbeddingSettings, TextEmbeddingMode, TextEmbeddingSettings,
 };
 use xunji_core::watcher::WatchStatus;
 use xunji_core::{db, extract};
@@ -22,6 +23,7 @@ pub struct AppSnapshot {
     pub supported_extensions: Vec<String>,
     pub watch: WatchStatus,
     pub image_recognition: PublicImageRecognitionSettings,
+    pub text_embedding: PublicTextEmbeddingSettings,
 }
 
 fn build_snapshot(state: &AppState) -> Result<AppSnapshot, String> {
@@ -33,6 +35,9 @@ fn build_snapshot(state: &AppState) -> Result<AppSnapshot, String> {
     let image_recognition = ImageRecognitionSettings::load(&conn)
         .map_err(|error| format!("读取图片识别设置失败：{error:#}"))?
         .public();
+    let text_embedding = TextEmbeddingSettings::load(&conn)
+        .map_err(|error| format!("读取文本语义设置失败：{error:#}"))?
+        .public();
     Ok(AppSnapshot {
         stats,
         is_indexing: state.scanning.load(Ordering::SeqCst),
@@ -42,6 +47,7 @@ fn build_snapshot(state: &AppState) -> Result<AppSnapshot, String> {
             .collect(),
         watch: state.watcher.status(),
         image_recognition,
+        text_embedding,
     })
 }
 
@@ -210,6 +216,65 @@ pub fn update_image_settings(
         if images_changed {
             db::delete_indexed_images(&mut conn)
                 .map_err(|error| format!("重置图片索引失败：{error:#}"))?;
+        }
+        Ok(())
+    })();
+    state.indexing.store(false, Ordering::SeqCst);
+    result?;
+    build_snapshot(&state)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextEmbeddingInput {
+    pub mode: TextEmbeddingMode,
+    pub cloud_endpoint: String,
+    pub cloud_model: String,
+    #[serde(default)]
+    pub cloud_api_key: Option<String>,
+}
+
+#[tauri::command]
+pub fn update_text_embedding_settings(
+    state: State<'_, AppState>,
+    settings: TextEmbeddingInput,
+) -> Result<AppSnapshot, String> {
+    if state
+        .indexing
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("索引进行中，请稍候再修改文本语义设置".to_string());
+    }
+
+    let result = (|| -> Result<(), String> {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "数据库状态异常".to_string())?;
+        let old = TextEmbeddingSettings::load(&conn)
+            .map_err(|error| format!("读取文本语义设置失败：{error:#}"))?
+            .normalized();
+        let next = TextEmbeddingSettings {
+            mode: settings.mode,
+            cloud_endpoint: settings.cloud_endpoint,
+            cloud_model: settings.cloud_model,
+            cloud_api_key: settings
+                .cloud_api_key
+                .filter(|key| !key.trim().is_empty())
+                .unwrap_or_else(|| old.cloud_api_key.clone()),
+        }
+        .normalized();
+        next.validate().map_err(|error| format!("{error:#}"))?;
+        let index_changed = old.mode != next.mode
+            || (next.mode == TextEmbeddingMode::Cloud
+                && (old.cloud_endpoint != next.cloud_endpoint
+                    || old.cloud_model != next.cloud_model));
+        next.save(&conn)
+            .map_err(|error| format!("保存文本语义设置失败：{error:#}"))?;
+        if index_changed {
+            db::clear_index(&mut conn)
+                .map_err(|error| format!("重置索引失败：{error:#}"))?;
         }
         Ok(())
     })();
