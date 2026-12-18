@@ -243,6 +243,7 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutError, setAboutError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const backdropPointerDownRef = useRef(false);
   const queryRef = useRef("");
   queryRef.current = query;
 
@@ -951,8 +952,16 @@ export default function App() {
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => {
-            if (!savingSettings) {
+          onPointerDown={(event) => {
+            backdropPointerDownRef.current =
+              event.target === event.currentTarget;
+          }}
+          onClick={(event) => {
+            const close =
+              event.target === event.currentTarget &&
+              backdropPointerDownRef.current;
+            backdropPointerDownRef.current = false;
+            if (close && !savingSettings) {
               setSettingsOpen(false);
             }
           }}
@@ -1116,8 +1125,16 @@ export default function App() {
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => {
-            if (!savingTextSettings) {
+          onPointerDown={(event) => {
+            backdropPointerDownRef.current =
+              event.target === event.currentTarget;
+          }}
+          onClick={(event) => {
+            const close =
+              event.target === event.currentTarget &&
+              backdropPointerDownRef.current;
+            backdropPointerDownRef.current = false;
+            if (close && !savingTextSettings) {
               setTextSettingsOpen(false);
             }
           }}
@@ -1266,7 +1283,19 @@ export default function App() {
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => setAboutOpen(false)}
+          onPointerDown={(event) => {
+            backdropPointerDownRef.current =
+              event.target === event.currentTarget;
+          }}
+          onClick={(event) => {
+            const close =
+              event.target === event.currentTarget &&
+              backdropPointerDownRef.current;
+            backdropPointerDownRef.current = false;
+            if (close) {
+              setAboutOpen(false);
+            }
+          }}
         >
           <div
             className="settings-modal about-modal"
