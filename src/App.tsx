@@ -1099,7 +1099,7 @@ export default function App() {
                 </p>
               </div>
               <div className="about-qr-card">
-                <div className="about-qr-label">扫码支持</div>
+                <div className="about-qr-label">微信支付</div>
                 <img className="about-qr" src="/donate-qr.png" alt="作者收款码" />
               </div>
             </section>
